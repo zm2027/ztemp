@@ -4,6 +4,45 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QUrlQuery>
+#include <QJsonObject>
+#include <QJsonArray>
+
+// ---------- 解析服务端响应，兼容两种格式 ----------
+// 组长格式: {success:bool, message, data?, ...}
+// 旧格式:   {code:int, msg, data?, ...}
+static void parseResponse(const QByteArray &raw,
+                          int &outCode, QString &outMsg, QJsonObject &outData)
+{
+    auto doc = QJsonDocument::fromJson(raw);
+    auto obj = doc.object();
+
+    // 提取 code / success
+    if (obj.contains("success")) {
+        outCode = obj["success"].toBool() ? 0 : 1;
+    } else {
+        outCode = obj["code"].toInt(1);
+    }
+
+    // 提取 msg / message
+    if (obj.contains("message"))
+        outMsg = obj["message"].toString();
+    else
+        outMsg = obj["msg"].toString();
+
+    // 提取 data（可能为 object / array / 散落在顶层）
+    if (obj["data"].isObject()) {
+        outData = obj["data"].toObject();
+    } else if (obj["data"].isArray()) {
+        outData["items"] = obj["data"].toArray();
+    } else {
+        // 没有 data 字段 → 将顶层除 success/message/code/msg 之外的字段放入 data
+        for (auto it = obj.begin(); it != obj.end(); ++it) {
+            QString k = it.key();
+            if (k != "success" && k != "message" && k != "code" && k != "msg")
+                outData[k] = it.value();
+        }
+    }
+}
 
 NetworkManager::NetworkManager(QObject *parent)
     : QObject(parent)
@@ -33,15 +72,9 @@ void NetworkManager::get(const QString &path, const QVariantMap &params, Callbac
         if (reply->error() != QNetworkReply::NoError) {
             cb(1, reply->errorString(), {});
         } else {
-            auto doc = QJsonDocument::fromJson(reply->readAll());
-            auto obj = doc.object();
-            // data 可能是 object 或 array（服务端列表接口返回 array）
-            QJsonObject dataObj;
-            if (obj["data"].isObject())
-                dataObj = obj["data"].toObject();
-            else if (obj["data"].isArray())
-                dataObj["items"] = obj["data"].toArray();
-            cb(obj["code"].toInt(), obj["msg"].toString(), dataObj);
+            int code; QString msg; QJsonObject data;
+            parseResponse(reply->readAll(), code, msg, data);
+            cb(code, msg, data);
         }
         reply->deleteLater();
     });
@@ -57,15 +90,9 @@ void NetworkManager::postJson(const QString &path, const QJsonObject &body, Call
         if (reply->error() != QNetworkReply::NoError) {
             cb(1, reply->errorString(), {});
         } else {
-            auto doc = QJsonDocument::fromJson(reply->readAll());
-            auto obj = doc.object();
-            // data 可能是 object 或 array
-            QJsonObject dataObj;
-            if (obj["data"].isObject())
-                dataObj = obj["data"].toObject();
-            else if (obj["data"].isArray())
-                dataObj["items"] = obj["data"].toArray();
-            cb(obj["code"].toInt(), obj["msg"].toString(), dataObj);
+            int code; QString msg; QJsonObject data;
+            parseResponse(reply->readAll(), code, msg, data);
+            cb(code, msg, data);
         }
         reply->deleteLater();
     });
@@ -127,7 +154,7 @@ void NetworkManager::registerUser(const QString &username, const QString &passwo
     body["username"] = username;
     body["password"] = password;
     body["class"] = cls;
-    body["profession"] = profession;
+    body["role"] = profession;   // 组长规范使用 role
     postJson("/api/auth/register", body, cb);
 }
 

@@ -1,0 +1,5 @@
+D:/U+/myProjects/zcode01/project0/client/build/CMakeFiles/EduPlatform.dir
+D:/U+/myProjects/zcode01/project0/client/build/CMakeFiles/edit_cache.dir
+D:/U+/myProjects/zcode01/project0/client/build/CMakeFiles/rebuild_cache.dir
+D:/U+/myProjects/zcode01/project0/client/build/CMakeFiles/EduPlatform_autogen_timestamp_deps.dir
+D:/U+/myProjects/zcode01/project0/client/build/CMakeFiles/EduPlatform_autogen.dir

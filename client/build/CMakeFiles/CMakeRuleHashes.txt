@@ -1,0 +1,3 @@
+# Hashes of file build rules.
+44dfa16a48b0c2275cca5bcb1553f448 CMakeFiles/EduPlatform_autogen
+8e83b9f23a203bc237137de9ebf2893c EduPlatform_autogen/timestamp
